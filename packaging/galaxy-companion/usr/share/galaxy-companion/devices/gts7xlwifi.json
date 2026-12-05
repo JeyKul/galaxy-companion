@@ -14,6 +14,8 @@
   },
   "features": [
     "spen",
+    "spen-dock",
+    "spen-remote",
     "keyboard-cover",
     "haptics",
     "flashlight",
@@ -26,6 +28,9 @@
   },
   "spen": {
     "digitizer_input": "Wacom W90xx Pen",
+    "digitizer_driver": "samsung-w90xx",
+    "dock_attribute": "pen_docked",
+    "ble_reset_attribute": "pen_ble_reset",
     "pointer_aspect": 1.6
   },
   "keyboard_cover": {

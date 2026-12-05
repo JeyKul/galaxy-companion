@@ -80,10 +80,10 @@ class ProfileTests(unittest.TestCase):
                              "Samsung Galaxy Tab S7+ (Wi-Fi)", names=["regulator-haptic"])
         self.assertEqual((found.id, found.form_factor), ("gts7xlwifi", "tablet"))
         self.assertFalse(found.generic)
-        for feature in ("spen", "keyboard-cover", "haptics", "flashlight"):
+        for feature in ("spen", "spen-dock", "spen-remote", "keyboard-cover", "haptics",
+                        "flashlight"):
             self.assertTrue(found.has(feature), feature)
-        # The S7+'s pen attaches magnetically: no silo, no dock attributes.
-        self.assertFalse(found.has("spen-dock"))
+        self.assertFalse(found.has("fingerprint"))
 
     def test_galaxy_s9_plus_is_a_phone_with_haptics_led_and_charge_limit(self):
         found = self.resolve(("samsung,star2lte", "samsung,exynos9810"), "Samsung Galaxy S9+ (SM-G965F)",
@@ -183,9 +183,9 @@ class WindowPageTests(unittest.TestCase):
         self.assertEqual([p for p in pages if p != "dualboot"], expected)
 
     def test_tab_s7_plus_pages(self):
-        # Fingerprint reader not driven by the port yet; the pen page needs a
-        # dock or the BLE remote; the flashlight lives in Quick Settings.
-        self.assertEqual(self.pages("gts7xlwifi"), ["home", "keyboard", "haptics"])
+        # Fingerprint reader not driven by the port yet; the flashlight lives
+        # in Quick Settings.
+        self.assertEqual(self.pages("gts7xlwifi"), ["home", "pen", "keyboard", "haptics"])
 
     def test_galaxy_s9_plus_pages(self):
         pages = self.pages("star2lte")
