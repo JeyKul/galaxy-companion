@@ -190,12 +190,11 @@ Galaxy Companion tile is then not enabled (the Tab S9 Ultra).
 
 ## Device image
 
-The Home page shows Samsung's own picture of the device, the one One UI's
-Settings shows. It comes from Samsung's servers the way Settings gets it
-through SCPMAgent (`device_image.py`; the full request sequence is documented
-at https://github.com/JeyKul/Samsung_Device_Image): endpoint discovery, an
-anonymous device registration whose ids are hashes of made-up values, the
-product lookup and the PNG. It is downloaded once into
+The Home page shows Samsung's own picture of the device. It comes from the
+public product store Samsung Account uses for a device's picture
+(`device_image.py`): `https://resources.samsungosp.com/v1/products/<code>.json`
+names the PNGs for a full product code or a bare model, with no account,
+registration or token. It is downloaded once into
 `~/.cache/galaxy-companion/device-image/`; the generic icon stays when Samsung
 cannot be reached. `official-device-image` (GSettings) turns it off.
 
@@ -204,10 +203,13 @@ factory product code (`SM-T970NDBEEUX`), on its EFS partition in
 `imei/prodcode.dat` (One UI reads it as `ril.product_code`). EFS is root-only,
 so `galaxy-companion-product-code.service` copies it once to
 `/var/lib/galaxy-companion/product-code`: it mounts `sec_efs` (or `efs`)
-read-only without journal replay, reads the file and unmounts. The colour
-letters after the model pick the matching picture, and on a device without a
-profile the product code also gives the model number (Samsung's answer tells
-where the model ends). No product code: the model's default colour. A port
+read-only without journal replay, reads the file and unmounts. The store keeps
+each colour under one market's code, so after the device's own code the
+default product's code is tried with the device's colour letters in it
+(`SM-T970NZKECHN` -> `SM-T970NDBECHN`); on a device without a profile the
+product code also gives the model number (the store's answer tells where the
+model ends). No product code, or a colour the store lacks: the model's default
+picture. A port
 that keeps the code elsewhere names the file in
 `device_image.product_code_file`.
 
