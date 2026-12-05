@@ -9,9 +9,19 @@ import "pen.js" as Pen
 FormCard.FormCardPage {
     title: catalogue.tr("Home")
 
+    // Samsung's picture of this device when there is one, else a generic icon
+    Image {
+        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: Kirigami.Units.largeSpacing * 2
+        visible: catalogue.deviceImage !== ""
+        source: catalogue.deviceImage
+        sourceSize.width: Kirigami.Units.gridUnit * 11
+        fillMode: Image.PreserveAspectFit
+    }
     Kirigami.Icon {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: Kirigami.Units.largeSpacing * 2
+        visible: catalogue.deviceImage === ""
         implicitWidth: Kirigami.Units.iconSizes.enormous
         implicitHeight: implicitWidth
         source: catalogue.formFactor === "phone" ? "smartphone" : "tablet"

@@ -9,6 +9,7 @@ which the services already follow.
 
 import os
 import sys
+import threading
 
 from gi.repository import Gio, GLib
 from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot
@@ -17,6 +18,11 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from galaxy_companion import actions, device
 from galaxy_companion.i18n import _
+
+try:  # the device's official picture, where this version has it
+    from galaxy_companion import device_image
+except ImportError:
+    device_image = None
 
 APP_ID = "io.github.agcarbajo.GalaxyCompanion"
 SCHEMA = "io.github.agcarbajo.GalaxyCompanion"
@@ -161,10 +167,41 @@ class Hardware(QObject):
 class Catalogue(QObject):
     """Device profile and action list, translated like the GNOME app."""
 
+    deviceImageChanged = Signal()
+
     def __init__(self):
         super().__init__()
         self._dev = device.current()
         self._apps = None
+        self._image = ""
+        self._load_image()
+
+    def _load_image(self):
+        """Samsung's picture of this device: from the cache, else downloaded in
+        the background as the GNOME home page does; empty keeps the icon."""
+        settings = Gio.Settings.new(SCHEMA)
+        if device_image is None or (settings.props.settings_schema.has_key("official-device-image")
+                                    and not settings.get_boolean("official-device-image")):
+            return
+        code = device_image.product_code(self._dev)
+        path = device_image.cached(self._dev.model, code)
+        if path:
+            self._image = QUrl.fromLocalFile(str(path)).toString()
+            return
+
+        def download():
+            try:
+                found = device_image.fetch(self._dev.model, code)
+            except OSError:
+                return
+            self._image = QUrl.fromLocalFile(str(found)).toString()
+            self.deviceImageChanged.emit()
+
+        threading.Thread(target=download, daemon=True).start()
+
+    @Property(str, notify=deviceImageChanged)
+    def deviceImage(self):
+        return self._image
 
     @Property(str, constant=True)
     def deviceName(self):
