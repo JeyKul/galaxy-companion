@@ -10,6 +10,7 @@ Kirigami.ApplicationWindow {
     height: Kirigami.Units.gridUnit * 42
     minimumWidth: Kirigami.Units.gridUnit * 20
 
+    property string currentPage: "home"
     readonly property bool hasPen: catalogue.has("spen") && (catalogue.has("spen-dock") || catalogue.has("spen-remote"))
 
     globalDrawer: Kirigami.GlobalDrawer {
@@ -20,34 +21,38 @@ Kirigami.ApplicationWindow {
             Kirigami.Action {
                 text: catalogue.tr("Home")
                 icon.name: "go-home"
-                onTriggered: root.show(homePage)
+                checked: root.currentPage === "home"
+                onTriggered: root.show("home")
             },
             Kirigami.Action {
                 text: "S Pen"
                 icon.name: "input-tablet"
                 visible: root.hasPen
-                onTriggered: root.show(penPage)
+                checked: root.currentPage === "pen"
+                onTriggered: root.show("pen")
             },
             Kirigami.Action {
                 text: catalogue.tr("Haptics")
                 icon.name: "preferences-desktop-notification-bell"
                 visible: catalogue.has("haptics")
-                onTriggered: root.show(hapticsPage)
+                checked: root.currentPage === "haptics"
+                onTriggered: root.show("haptics")
             }
         ]
     }
 
-    function show(component) {
+    function show(name) {
+        var pages = { "home": homePage, "pen": penPage, "haptics": hapticsPage }
+        if (!pages[name])
+            name = "home"
+        currentPage = name
         pageStack.clear()
-        pageStack.push(component)
+        pageStack.push(pages[name])
     }
 
     Component { id: homePage; HomePage {} }
     Component { id: penPage; PenPage {} }
     Component { id: hapticsPage; HapticsPage {} }
 
-    Component.onCompleted: {
-        var pages = { "home": homePage, "pen": penPage, "haptics": hapticsPage }
-        root.show(pages[startPage] || homePage)
-    }
+    Component.onCompleted: root.show(startPage)
 }

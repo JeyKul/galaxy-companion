@@ -164,6 +164,7 @@ class Catalogue(QObject):
     def __init__(self):
         super().__init__()
         self._dev = device.current()
+        self._apps = None
 
     @Property(str, constant=True)
     def deviceName(self):
@@ -194,10 +195,13 @@ class Catalogue(QObject):
 
     @Property("QVariantList", constant=True)
     def applications(self):
-        apps = [{"id": a.get_id(), "name": a.get_display_name(),
-                 "icon": a.get_icon().to_string() if a.get_icon() else ""}
-                for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id()]
-        return sorted(apps, key=lambda a: a["name"].lower())
+        # Built once: every gesture row reads it, and QML reads it often
+        if self._apps is None:
+            apps = [{"id": a.get_id(), "name": a.get_display_name(),
+                     "icon": a.get_icon().to_string() if a.get_icon() else ""}
+                    for a in Gio.AppInfo.get_all() if a.should_show() and a.get_id()]
+            self._apps = sorted(apps, key=lambda a: a["name"].lower())
+        return self._apps
 
     @Slot(str, result=str)
     def tr(self, text):
