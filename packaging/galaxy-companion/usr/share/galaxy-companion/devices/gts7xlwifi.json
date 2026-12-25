@@ -19,7 +19,7 @@
     "keyboard-cover",
     "haptics",
     "flashlight",
-    "-fingerprint"
+    "fingerprint"
   ],
   "port": {
     "name": "gts7xl-mainline (Arch Linux ARM)",
