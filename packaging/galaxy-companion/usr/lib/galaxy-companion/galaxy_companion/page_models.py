@@ -8,7 +8,7 @@ settings.  Each front end draws them its own way.
 
 from gi.repository import Gio, GLib
 
-from . import boot_sets, charge_limit, stock_firmware, update_bundle
+from . import boot_sets, charge_limit, pacman_update, stock_firmware, update_bundle
 from .actions import action_for, action_label
 from .fingerprint_state import FINGERS
 from .i18n import N_, _
@@ -25,7 +25,8 @@ PAGE_TITLES = {
 
 
 def has_other_options(device):
-    return charge_limit.available() or device.has("bixby-key") or stock_firmware.available(device)
+    return (charge_limit.available() or device.has("bixby-key") or stock_firmware.available(device)
+            or pacman_update.available(device))
 
 
 def pages(device):
