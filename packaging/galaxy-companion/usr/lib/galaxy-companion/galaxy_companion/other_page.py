@@ -3,6 +3,7 @@
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from . import charge_limit
+from . import pacman_update
 from . import stock_firmware
 from . import device
 from . import page_models
@@ -31,6 +32,8 @@ class OtherPage(Adw.PreferencesPage):
             self.add(self._battery_group())
         if stock_firmware.available():
             self.add(self._stock_group())
+        if pacman_update.available():
+            self.add(self._pacman_group())
 
     # -- Bixby button ---------------------------------------------------------
 
@@ -147,3 +150,27 @@ class OtherPage(Adw.PreferencesPage):
         else:
             self.stock_progress.set_fraction(flow.fraction)
             self.stock_progress.set_text(flow.text)
+
+    # -- system updates through pacman --------------------------------------------
+
+    def _pacman_group(self):
+        group = Adw.PreferencesGroup(title=_("System updates"), description=_(
+            "The system, the kernel and the device's packages update together through pacman."))
+        self.pacman = pacman_update.Flow(self._pacman_changed)
+        self.pacman_row = Adw.ActionRow(title=_("Updates"))
+        group.add(self.pacman_row)
+        self.pacman_check = _button_row(_("Check for updates"))
+        self.pacman_check.connect("activated", lambda *_a: self.pacman.check())
+        group.add(self.pacman_check)
+        self.pacman_install = _button_row(_("Update now"))
+        self.pacman_install.connect("activated", lambda *_a: self.pacman.install())
+        group.add(self.pacman_install)
+        self._pacman_changed()
+        self.pacman.check()
+        return group
+
+    def _pacman_changed(self):
+        flow = self.pacman
+        self.pacman_row.set_subtitle(flow.summary)
+        self.pacman_check.set_sensitive(not flow.busy)
+        self.pacman_install.set_sensitive(not flow.busy and bool(flow.updates))
