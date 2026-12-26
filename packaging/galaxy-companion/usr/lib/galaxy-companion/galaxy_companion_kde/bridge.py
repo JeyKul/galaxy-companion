@@ -34,6 +34,7 @@ PAGE_ICONS = {
     "home": "go-home-symbolic", "pen": "galaxy-companion-spen-symbolic", "keyboard": "input-keyboard-symbolic",
     "haptics": "galaxy-companion-vibration-symbolic", "led": "galaxy-companion-led-symbolic",
     "dualboot": "drive-multidisk-symbolic", "fingerprint": "fingerprint-symbolic",
+    "stockfirmware": "drive-harddisk-symbolic", "systemupdates": "system-software-update-symbolic",
     "other": "view-more-symbolic", "updates": "update-none-symbolic",
 }
 

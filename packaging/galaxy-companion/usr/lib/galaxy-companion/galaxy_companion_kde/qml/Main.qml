@@ -53,6 +53,8 @@ Kirigami.ApplicationWindow {
             PageAction { page: "led" },
             PageAction { page: "dualboot" },
             PageAction { page: "fingerprint" },
+            PageAction { page: "stockfirmware" },
+            PageAction { page: "systemupdates" },
             PageAction { page: "other" },
             PageAction { page: "updates" },
             Kirigami.Action { separator: true },
@@ -78,6 +80,7 @@ Kirigami.ApplicationWindow {
         var pages = {
             "home": homePage, "pen": penPage, "keyboard": keyboardPage, "haptics": hapticsPage,
             "led": ledPage, "dualboot": dualBootPage, "fingerprint": fingerprintPage,
+            "stockfirmware": stockFirmwarePage, "systemupdates": systemUpdatesPage,
             "other": otherPage, "updates": updatesPage, "about": aboutPage
         }
         if (!pages[name] || (name !== "about" && !hasPage(name)))
@@ -96,6 +99,8 @@ Kirigami.ApplicationWindow {
     Component { id: ledPage; LedPage {} }
     Component { id: dualBootPage; DualBootPage {} }
     Component { id: fingerprintPage; FingerprintPage {} }
+    Component { id: stockFirmwarePage; StockFirmwarePage {} }
+    Component { id: systemUpdatesPage; SystemUpdatesPage {} }
     Component { id: otherPage; OtherPage {} }
     Component { id: updatesPage; UpdatesPage {} }
     Component { id: aboutPage; AboutPage {} }
