@@ -43,6 +43,7 @@ def main():
         "fingerprint": bridge.Fingerprint(),
         "led": bridge.Led(settings),
         "chargeLimit": bridge.ChargeLimit(),
+        "stockFirmware": bridge.StockFirmware(),
         "keyboardReport": bridge.KeyboardReport(),
     }
     engine = QQmlApplicationEngine()

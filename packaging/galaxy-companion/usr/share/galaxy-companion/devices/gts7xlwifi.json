@@ -19,8 +19,18 @@
     "keyboard-cover",
     "haptics",
     "flashlight",
-    "fingerprint"
+    "fingerprint",
+    "stock-firmware"
   ],
+  "stock_firmware": {
+    "keep": [
+      "vendor",
+      "system"
+    ],
+    "after": [
+      "/usr/local/sbin/gts7xl-stock-blobs"
+    ]
+  },
   "port": {
     "name": "gts7xl-mainline (Arch Linux ARM)",
     "website": "https://github.com/JeyKul/gts7xl-mainline",
