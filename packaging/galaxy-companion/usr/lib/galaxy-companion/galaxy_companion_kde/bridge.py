@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from galaxy_companion import (VERSION, boot_sets, charge_limit, device, device_image, keyboard_diagnostics,
-                              keys, led_rules, page_models, system_summary)
+                              keys, led_rules, page_models, stock_firmware, system_summary)
 from galaxy_companion.actions import actions_for
 from galaxy_companion.app_update_flow import AppUpdateFlow, schedule_weekly_checks
 from galaxy_companion.fingerprint import FingerprintManager
@@ -755,6 +755,37 @@ class ChargeLimit(QObject):
             self._error = "" if ok else _("Couldn't change the charge limit")
             self.changed.emit()
         charge_limit.request(enabled, limit, done)
+
+
+class StockFirmware(QObject):
+    """Samsung's stock firmware for the port's blobs (stock_firmware.Flow)."""
+
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._flow = stock_firmware.Flow(self.changed.emit)
+
+    @Property("QVariantMap", notify=changed)
+    def state(self):
+        flow = self._flow
+        return {"available": stock_firmware.available(), "busy": flow.busy, "stored": flow.stored,
+                "summary": flow.error or (flow.text if flow.busy else flow.summary),
+                "error": bool(flow.error), "fraction": -1 if flow.fraction is None else flow.fraction}
+
+    @Slot()
+    def download(self):
+        self._flow.download()
+
+    @Slot(str)
+    def useFile(self, url):
+        path = QUrl(url).toLocalFile() if url.startswith("file:") else url
+        if path:
+            self._flow.use_file(path)
+
+    @Slot()
+    def remove(self):
+        self._flow.remove()
 
 
 class KeyboardReport(QObject):
