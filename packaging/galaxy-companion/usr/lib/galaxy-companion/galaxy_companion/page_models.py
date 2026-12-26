@@ -384,6 +384,8 @@ def fingerprint_error(error):
         return _("No saved fingerprints were found. Add one first.")
     if error == "AlreadyEnrolled":
         return _("That finger is already registered, or all ten spaces are occupied.")
+    if error in ("ServiceUnknown", "NoSuchDevice"):
+        return _("No fingerprint reader is available: fprintd or this device's reader driver is not installed.")
     return _("The reader could not complete the request. Try again; details are saved in Diagnostics.")
 
 
