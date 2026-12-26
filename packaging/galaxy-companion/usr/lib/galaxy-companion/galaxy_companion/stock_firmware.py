@@ -416,7 +416,7 @@ class Job:
 
     def remove(self):
         for name in os.listdir(STORE) if os.path.isdir(STORE) else ():
-            if name == "auth_param.dat":
+            if name in ("auth_param.dat", ".lock"):
                 continue
             path = os.path.join(STORE, name)
             shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.unlink(path)
