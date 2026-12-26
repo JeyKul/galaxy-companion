@@ -19,14 +19,14 @@ from .spen_status import remote_status_phase
 
 PAGE_TITLES = {
     "home": N_("Home"), "pen": "S Pen", "keyboard": N_("Cover keyboard"), "haptics": N_("Haptics"),
-    "led": "LED", "dualboot": N_("Dualboot"), "fingerprint": N_("Fingerprint"), "other": N_("Other"),
+    "led": "LED", "dualboot": N_("Dualboot"), "fingerprint": N_("Fingerprint"), "stockfirmware": N_("Stock firmware"),
+    "systemupdates": N_("System updates"), "other": N_("Other"),
     "updates": N_("Updates"),
 }
 
 
 def has_other_options(device):
-    return (charge_limit.available() or device.has("bixby-key") or stock_firmware.available(device)
-            or pacman_update.available(device))
+    return charge_limit.available() or device.has("bixby-key")
 
 
 def pages(device):
@@ -47,6 +47,10 @@ def pages(device):
         found.append("dualboot")
     if has("fingerprint"):
         found.append("fingerprint")
+    if stock_firmware.available(device):
+        found.append("stockfirmware")
+    if pacman_update.available(device):
+        found.append("systemupdates")
     if has_other_options(device):
         found.append("other")
     if update_bundle.supported():
