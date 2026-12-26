@@ -129,11 +129,15 @@ class Flow:
     def remove(self):
         self._start(["remove"])
 
+    def refresh(self):
+        """Run the port's hooks again on the stored images (e.g. after an update)."""
+        self._start(["hooks"])
+
     def _start(self, args):
         if self.busy:
             return
         self.busy, self.fraction, self.error = True, None, ""
-        self.text = describe({"stage": "check" if args[0] == "fetch" else "extract"})
+        self.text = describe({"stage": {"fetch": "check", "hooks": "hooks"}.get(args[0], "extract")})
         self.changed()
         run(args, self._event, self._done)
 

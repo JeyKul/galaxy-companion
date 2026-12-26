@@ -89,6 +89,13 @@ FormCard.FormCardPage {
             enabled: !page.stock.busy
             onClicked: firmwareDialog.open()
         }
+        FormCard.FormButtonDelegate {
+            visible: page.stock.stored
+            text: tr("Refresh device files")
+            description: tr("Take the device's files from the stored firmware again, e.g. after an update")
+            enabled: !page.stock.busy
+            onClicked: stockFirmware.refresh()
+        }
     }
     FileDialog {
         id: firmwareDialog

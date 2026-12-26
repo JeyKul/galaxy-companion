@@ -787,6 +787,10 @@ class StockFirmware(QObject):
     def remove(self):
         self._flow.remove()
 
+    @Slot()
+    def refresh(self):
+        self._flow.refresh()
+
 
 class KeyboardReport(QObject):
     """Save keyboard cover logs (keyboard_diagnostics)."""
