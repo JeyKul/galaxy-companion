@@ -532,4 +532,5 @@ TRANSLATIONS = {
     '{package} could not be installed': ('No se pudo instalar {package}', 'Impossible d’installer {package}', '{package} konnte nicht installiert werden', 'Impossibile installare {package}', 'Não foi possível instalar {package}'),
     '{path} does not exist': ('{path} no existe', '{path} n’existe pas', '{path} existiert nicht', '{path} non esiste', '{path} não existe'),
     '{version}{region}, from {date}': ('{version}{region}, del {date}', '{version}{region}, du {date}', '{version}{region}, vom {date}', '{version}{region}, del {date}', '{version}{region}, de {date}'),
+    'A network link to the computer': ('Un enlace de red con el ordenador', 'Une liaison réseau avec l’ordinateur', 'Eine Netzwerkverbindung zum Computer', 'Un collegamento di rete con il computer', 'Uma ligação de rede ao computador'),
 }

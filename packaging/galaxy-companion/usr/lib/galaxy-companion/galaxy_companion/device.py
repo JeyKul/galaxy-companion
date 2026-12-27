@@ -48,7 +48,7 @@ FEATURES = (
     "fingerprint",     # fprintd reader
     "stock-firmware",  # Samsung firmware download for blobs a port takes from it
     "sleep-options",   # lock on sleep, Wi-Fi while asleep (profile sleep.wifi_config)
-    "usb-gadget",      # a port's USB gadget daemon (org.gts7xl.Gadget): what the device is to a computer
+    "usb-gadget",      # a port's USB gadget daemon (profile usb_gadget.bus_name): what the device is to a computer
     "flashlight",      # camera flash LED driven by a device helper
     "dual-boot",       # Android/Linux boot partition swapping
     "updates",         # whole-port updates published by the port
@@ -89,6 +89,7 @@ class Device:
     stock_firmware: dict = field(default_factory=dict)
     fingerprint: dict = field(default_factory=dict)
     sleep: dict = field(default_factory=dict)
+    usb_gadget: dict = field(default_factory=dict)
     port: dict = field(default_factory=dict)
     profile_path: str = ""
 
@@ -240,6 +241,7 @@ def build(data, compatible=(), model="", detected=frozenset()):
         stock_firmware=data.get("stock_firmware", {}),
         fingerprint=data.get("fingerprint", {}),
         sleep=data.get("sleep", {}),
+        usb_gadget=data.get("usb_gadget", {}),
         port=data.get("port", {}),
         profile_path=data.get("profile_path", ""),
     )
