@@ -454,6 +454,8 @@ def fingerprint_operation(state, running):
         "cancel_visible": running, "cancel_sensitive": status != "stopping",
         "fraction": fraction, "progress_text": progress_text, "samples": samples,
         "matched": matched,
+        "status": status, "feedback": state.get("feedback", ""),
+        "finger_down": bool(state.get("finger_down")),
         "log_line": (f"{status} · {state.get('last_result', '')} · {state['coverage']}% · "
                      f"{state['accepted']} · {state['retries']}"),
     }

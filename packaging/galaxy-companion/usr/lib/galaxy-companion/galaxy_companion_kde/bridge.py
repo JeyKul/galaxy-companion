@@ -512,6 +512,27 @@ class DualBoot(QObject):
         return False
 
 
+def _kscreen_rotation():
+    """KScreen's rotation of the built-in panel (DSI): 1 none, 2 left, 4 inverted, 8 right."""
+    import re
+    import subprocess
+    try:
+        out = subprocess.run(["kscreen-doctor", "-o"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 1
+    out = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    builtin = False
+    for line in out.splitlines():
+        if "Output:" in line:
+            builtin = "DSI" in line or "eDP" in line
+        elif builtin and "Rotation:" in line:
+            try:
+                return int(line.split("Rotation:")[1].split()[0])
+            except (IndexError, ValueError):
+                return 1
+    return 1
+
+
 class Fingerprint(QObject):
     """The fingerprint page (FingerprintManager, page_models' fingerprint view)."""
 
@@ -593,6 +614,30 @@ class Fingerprint(QObject):
                 self._log.append(self.manager.log_path)
             self.refresh()
         self.changed.emit()
+
+    @Slot(result="QVariantMap")
+    def sensor(self):
+        """Where the under-display sensor is on the screen right now, for the full-screen
+        enroll view: x, y as fractions of the screen, diameter as a fraction of its long
+        side; animations: Samsung's Lottie files if they were extracted and QtLottie exists."""
+        fp = device.current().fingerprint or {}
+        geo = fp.get("sensor")
+        if not geo:
+            return {"available": False}
+        x, y = geo["x"], geo["y"]
+        rotation = _kscreen_rotation()          # 1 none, 2 left, 4 inverted, 8 right
+        if rotation == 2:
+            x, y = 1 - y, x
+        elif rotation == 4:
+            x, y = 1 - x, 1 - y
+        elif rotation == 8:
+            x, y = y, 1 - x
+        anim = fp.get("animations", "")
+        lottie = any(os.path.isdir(os.path.join(d, "Qt/labs/lottieqt"))
+                     for d in ("/usr/lib/qt6/qml", "/usr/lib/qml", "/usr/lib64/qt6/qml"))
+        has_anim = bool(anim) and os.path.isfile(os.path.join(anim, "fingerprint_registration_progress.json"))
+        return {"available": True, "x": x, "y": y, "diameter": geo["diameter"],
+                "animations": QUrl.fromLocalFile(anim).toString() if has_anim and lottie else ""}
 
     @Slot(result=str)
     def deleteQuestion(self):
