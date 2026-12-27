@@ -47,6 +47,7 @@ FEATURES = (
     "haptics",         # force-feedback vibration motor
     "fingerprint",     # fprintd reader
     "stock-firmware",  # Samsung firmware download for blobs a port takes from it
+    "usb-gadget",      # a port's USB gadget daemon (org.gts7xl.Gadget): what the device is to a computer
     "flashlight",      # camera flash LED driven by a device helper
     "dual-boot",       # Android/Linux boot partition swapping
     "updates",         # whole-port updates published by the port
