@@ -2,7 +2,7 @@
 # Arch Linux (ARM) package built straight from this repository's tree:
 #   cd packaging/arch && makepkg -si
 pkgname=galaxy-companion
-pkgver=1.0.2
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Companion app for Samsung Galaxy devices on mainline Linux (S Pen, keyboard covers, haptics)"
 arch=('any')

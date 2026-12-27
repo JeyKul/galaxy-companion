@@ -20,6 +20,18 @@
   <url type="homepage">https://github.com/agcarbajo/galaxy-companion</url>
   <url type="bugtracker">https://github.com/agcarbajo/galaxy-companion/issues</url>
   <releases>
+    <release version="1.1.0" date="2026-12-27" type="stable">
+      <description>
+        <ul>
+          <li>Stock firmware: download Samsung's firmware for the parts of a port that need it, or use a file you downloaded, and refresh the device's files from it.</li>
+          <li>System updates through pacman on Arch Linux ports, together with the packages the device needs.</li>
+          <li>USB Gadgets: choose what the device is to a computer over USB, from a network link to a drawing tablet or a second display.</li>
+          <li>Under-display fingerprint readers enroll full screen, with clear steps and the progress of the scan.</li>
+          <li>Sleep options: lock the screen when sleeping, and Wi-Fi while asleep.</li>
+          <li>The Galaxy Tab S7+ gets its fingerprint reader, stock firmware, USB Gadgets and sleep options.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-06" type="stable">
       <description>
         <ul>
