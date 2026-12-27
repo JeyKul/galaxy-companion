@@ -153,7 +153,8 @@ All sections are optional; only the ones a listed feature needs are read.
   "fingerprint": {"sensor": {"x": 0.9502, "y": 0.5,         // centre, fractions of the panel
                              "diameter": 0.0341},           // fraction of its long side
                   "native": "landscape",                    // orientation x/y are given in
-                  "animations": "/var/lib/gts7xl-fp-ui"},   // the maker's Lottie files, optional
+                  "animations": "/var/lib/gts7xl-fp-ui",    // the maker's Lottie files, optional
+                  "needs": "/var/lib/gts7xl-fp/root/fp-hal"},  // missing: "get the stock firmware" hint
   "sleep": {"wifi_config": "/etc/gts7xl/sleep.conf"},       // see "Sleep options"
   "pixel_shift": {"system_config": "/etc/gts7xl/pixelshift.conf",
                   "user_config": "gts7xl/pixelshift.conf"}  // see "Pixel shift"
@@ -315,6 +316,11 @@ Lottie files (`fingerprint_registration_progress.json`,
 `fingerprint_error_move.json`), and QtLottie is installed, those draw the
 progress; otherwise a ring does. Lighting the sensor itself is the port's job
 (an overlay and the panel's brightness).
+
+A reader that runs the maker's software taken from the stock firmware can name a
+file that exists once the port built it (`fingerprint.needs`). While it is
+missing and the device has `stock-firmware`, the Fingerprint page says so and
+links to the Stock firmware page.
 
 ## Sleep options
 

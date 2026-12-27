@@ -17,6 +17,22 @@ FormCard.FormCardPage {
 
     Component.onCompleted: fingerprint.refresh()
 
+    // The reader runs the maker's software from the stock firmware, not there yet
+    Kirigami.InlineMessage {
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.largeSpacing
+        visible: page.st.needsStock === true
+        type: Kirigami.MessageType.Information
+        text: tr("The fingerprint reader needs Samsung's own software from the stock firmware. Get it on the Stock firmware page.")
+        actions: [
+            Kirigami.Action {
+                text: tr("Open Stock firmware")
+                icon.name: "go-next-symbolic"
+                onTriggered: applicationWindow().show("stockfirmware")
+            }
+        ]
+    }
+
     // Under-display readers enroll full screen, the way the stock UI does
     property var enrollSensor: ({})
     property bool enrollOpen: false

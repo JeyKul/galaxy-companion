@@ -6,6 +6,8 @@ and the words and states a page shows for the hardware's state and the
 settings.  Each front end draws them its own way.
 """
 
+import os
+
 from gi.repository import Gio, GLib
 
 from . import boot_sets, charge_limit, pacman_update, pixel_shift, sleep_options, stock_firmware, update_bundle, usb_gadget
@@ -23,6 +25,14 @@ PAGE_TITLES = {
     "systemupdates": N_("System updates"), "other": N_("Other"),
     "updates": N_("Updates"),
 }
+
+
+def fingerprint_needs_stock(device):
+    """The reader runs the maker's software that the port takes from the stock
+    firmware (profile fingerprint.needs: a file that exists once it did), and it
+    is not there yet: point to the Stock firmware page."""
+    needed = (device.fingerprint or {}).get("needs")
+    return bool(needed) and not os.path.exists(needed) and stock_firmware.available(device)
 
 
 def has_other_options(device):

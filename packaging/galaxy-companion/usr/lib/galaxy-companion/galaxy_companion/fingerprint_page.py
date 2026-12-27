@@ -2,6 +2,7 @@
 """Shared-system fingerprint settings, not a separate biometric store."""
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
+from . import device, page_models
 from .fingerprint import FingerprintManager
 from .fingerprint_state import FINGERS, MAX_PRINTS
 from .i18n import _
@@ -25,6 +26,17 @@ class FingerprintPage(Adw.PreferencesPage):
         self.match_css = Gtk.CssProvider()
         self.match_css.load_from_data(b"row.fingerprint-match { background-color: alpha(@success_color, 0.14); box-shadow: inset 4px 0 @success_color; }")
         Gtk.StyleContext.add_provider_for_display(window.get_display(), self.match_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        if page_models.fingerprint_needs_stock(device.current()):
+            # The reader runs the maker's software from the stock firmware, not there yet
+            needs = Adw.PreferencesGroup()
+            row = Adw.ActionRow(title=_("The fingerprint reader needs Samsung's own software from the stock "
+                                        "firmware. Get it on the Stock firmware page."), title_lines=0)
+            button = Gtk.Button(label=_("Open Stock firmware"), valign=Gtk.Align.CENTER)
+            button.connect("clicked", lambda _b: window.view_stack.set_visible_child_name("stockfirmware"))
+            row.add_suffix(button)
+            needs.add(row)
+            self.add(needs)
 
         intro = Adw.PreferencesGroup(title=_("Fingerprint"))
         link = Gtk.Label(xalign=0, wrap=True, use_markup=True)

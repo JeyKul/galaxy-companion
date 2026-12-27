@@ -573,6 +573,7 @@ class Fingerprint(QObject):
                      for finger in FINGERS if finger not in self._prints],
             "operation": self._operation or {},
             "log": "\n".join(self._log),
+            "needsStock": page_models.fingerprint_needs_stock(device.current()),
         }
 
     @Slot()

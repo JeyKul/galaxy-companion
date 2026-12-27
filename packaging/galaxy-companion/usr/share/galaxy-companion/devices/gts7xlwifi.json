@@ -78,7 +78,8 @@
       "diameter": 0.0341
     },
     "native": "landscape",
-    "animations": "/var/lib/gts7xl-fp-ui"
+    "animations": "/var/lib/gts7xl-fp-ui",
+    "needs": "/var/lib/gts7xl-fp/root/fp-hal"
   },
   "sleep": {
     "wifi_config": "/etc/gts7xl/sleep.conf"
