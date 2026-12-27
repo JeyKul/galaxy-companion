@@ -3,13 +3,12 @@ import QtQuick
 import Qt.labs.lottieqt
 
 // Samsung's own enrollment animations (BiometricSetting.apk), taken from the
-// device's stock firmware by the port: the progress around the sensor, the white
-// circle under the finger, and a short hint animation when a reading failed.
+// device's stock firmware by the port: the fingerprint filling up with the
+// progress, and a short hint animation in its place when a reading failed.
 Item {
     id: root
     property string base: ""
     property real fraction: 0
-    property bool fingerDown: false
     property string phase: ""
 
     function frameFor(anim, f) {
@@ -18,38 +17,33 @@ Item {
 
     LottieAnimation {
         id: progress
-        anchors.fill: parent
+        // QtLottie paints at the file's own size and clips: scale that to fit
+        width: implicitWidth > 0 ? implicitWidth : root.width
+        height: implicitHeight > 0 ? implicitHeight : root.height
+        anchors.centerIn: parent
+        scale: Math.min(root.width / width, root.height / height)
         source: root.base + "/fingerprint_registration_progress.json"
         autoPlay: false
         loops: 1
         quality: LottieAnimation.HighQuality
+        visible: !hint.visible
         property real shown: root.phase === "done" ? 1 : root.fraction
         Behavior on shown { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
         onShownChanged: if (status === LottieAnimation.Ready) gotoAndStop(root.frameFor(progress, shown))
         onStatusChanged: if (status === LottieAnimation.Ready) gotoAndStop(root.frameFor(progress, shown))
     }
 
-    // The white circle the stock UI shows under the finger on this tablet
-    LottieAnimation {
-        id: touch
-        anchors.centerIn: parent
-        width: parent.width * 0.6
-        height: width
-        source: root.base + "/indisplay_fingerprint_touch_effect_white_circle.json"
-        autoPlay: false
-        loops: LottieAnimation.Infinite
-        visible: root.fingerDown
-        onVisibleChanged: visible ? gotoAndPlay(startFrame) : stop()
-    }
-
     LottieAnimation {
         id: hint
+        // QtLottie paints at the file's own size and clips: scale that to fit
+        width: implicitWidth > 0 ? implicitWidth : root.width
+        height: implicitHeight > 0 ? implicitHeight : root.height
         anchors.centerIn: parent
-        width: parent.width * 0.7
-        height: width
+        scale: Math.min(root.width / width, root.height / height)
         source: root.base + "/fingerprint_error_move.json"
         autoPlay: false
         loops: 1
+        quality: LottieAnimation.HighQuality
         visible: root.phase === "retry"
         onVisibleChanged: if (visible) gotoAndPlay(startFrame)
     }
