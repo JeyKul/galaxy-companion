@@ -57,7 +57,7 @@ Window {
         source: "EnrollLottie.qml"
         x: win.cx - width / 2
         y: win.cy - height / 2
-        width: win.d * 4.2
+        width: win.d * 2.4
         height: width
         onLoaded: {
             item.base = win.sensor.animations
