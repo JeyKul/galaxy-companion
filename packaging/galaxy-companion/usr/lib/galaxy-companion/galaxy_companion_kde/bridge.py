@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from galaxy_companion import (VERSION, boot_sets, charge_limit, device, device_image, keyboard_diagnostics,
-                              keys, led_rules, page_models, pacman_update, stock_firmware, system_summary,
+                              keys, led_rules, page_models, pacman_update, sleep_options, stock_firmware, system_summary,
                               usb_gadget)
 from galaxy_companion.actions import actions_for
 from galaxy_companion.app_update_flow import AppUpdateFlow, schedule_weekly_checks
@@ -803,6 +803,34 @@ class ChargeLimit(QObject):
             self._error = "" if ok else _("Couldn't change the charge limit")
             self.changed.emit()
         charge_limit.request(enabled, limit, done)
+
+
+class SleepOptions(QObject):
+    """Lock on sleep and Wi-Fi while asleep (sleep_options)."""
+
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._error = ""
+
+    @Property("QVariantMap", notify=changed)
+    def state(self):
+        return {"available": sleep_options.available(), "wifi": sleep_options.has_wifi(),
+                "lock": sleep_options.lock_on_sleep(), "stayConnected": sleep_options.wifi_mode() == "wow",
+                "error": self._error}
+
+    @Slot(bool)
+    def setLock(self, on):
+        sleep_options.set_lock_on_sleep(on)
+        self.changed.emit()
+
+    @Slot(bool)
+    def setStayConnected(self, on):
+        def done(ok):
+            self._error = "" if ok else _("Couldn't change the Wi-Fi setting")
+            self.changed.emit()
+        sleep_options.request_wifi("wow" if on else "off", done)
 
 
 class StockFirmware(QObject):

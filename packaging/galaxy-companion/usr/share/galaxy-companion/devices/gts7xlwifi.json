@@ -21,7 +21,8 @@
     "flashlight",
     "fingerprint",
     "stock-firmware",
-    "usb-gadget"
+    "usb-gadget",
+    "sleep-options"
   ],
   "stock_firmware": {
     "keep": [
@@ -77,5 +78,8 @@
     },
     "native": "landscape",
     "animations": "/var/lib/gts7xl-fp-ui"
+  },
+  "sleep": {
+    "wifi_config": "/etc/gts7xl/sleep.conf"
   }
 }
