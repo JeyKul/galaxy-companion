@@ -6,6 +6,7 @@ from . import charge_limit
 from . import device
 from . import page_models
 from . import pixel_shift
+from . import sdcard
 from . import sleep_options
 from .i18n import _
 
@@ -28,6 +29,8 @@ class OtherPage(Adw.PreferencesPage):
             self.add(self._sleep_group())
         if pixel_shift.available():
             self.add(self._display_group())
+        if sdcard.available():
+            self.add(self._storage_group())
 
     # -- Bixby button ---------------------------------------------------------
 
@@ -139,3 +142,20 @@ class OtherPage(Adw.PreferencesPage):
             pixel_shift.write(mode, pixel_shift.INTERVALS[self.shift_interval.get_selected()])
         except (OSError, IndexError, ValueError):
             self.shift_mode.set_subtitle(_("Couldn't change the pixel shift"))
+
+    # -- storage -----------------------------------------------------------------
+
+    def _storage_group(self):
+        group = Adw.PreferencesGroup(title=_("Storage"))
+        row = Adw.SwitchRow(title=_("Mount the memory card at login"), active=sdcard.mount_at_login(),
+                            subtitle=_("Its files are in the file manager right away, without opening it first"))
+
+        def changed(row, _pspec):
+            try:
+                sdcard.set_mount_at_login(row.get_active())
+            except OSError:
+                row.set_subtitle(_("Couldn't change the setting"))
+        row.connect("notify::active", changed)
+        group.add(row)
+        return group
+

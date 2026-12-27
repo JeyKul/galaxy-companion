@@ -156,6 +156,21 @@ class ProfileTests(unittest.TestCase):
         dev = dataclasses.replace(dev, features=dev.features - {"pixel-shift"})
         self.assertFalse(pixel_shift.available(dev))
 
+    def test_sdcard_mount_at_login_entry(self):
+        from galaxy_companion import sdcard
+        dev = self.resolve(("samsung,gts7xlwifi",))
+        os.environ["XDG_CONFIG_HOME"] = self.temp.name
+        self.assertTrue(sdcard.available(dev))
+        self.assertFalse(sdcard.mount_at_login())
+        with patch.object(sdcard.subprocess, "Popen") as popen:
+            sdcard.set_mount_at_login(True, dev)
+        entry = Path(self.temp.name) / "autostart" / sdcard.ENTRY
+        self.assertIn("platform-8804000.mmc", entry.read_text())
+        popen.assert_called_once()
+        self.assertTrue(sdcard.mount_at_login())
+        sdcard.set_mount_at_login(False, dev)
+        self.assertFalse(entry.exists())
+
     def test_broken_profiles_are_skipped(self):
         broken = Path(self.temp.name) / "broken"
         broken.mkdir()

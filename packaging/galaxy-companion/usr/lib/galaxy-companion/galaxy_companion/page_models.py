@@ -10,7 +10,7 @@ import os
 
 from gi.repository import Gio, GLib
 
-from . import boot_sets, charge_limit, pacman_update, pixel_shift, sleep_options, stock_firmware, update_bundle, usb_gadget
+from . import boot_sets, charge_limit, pacman_update, pixel_shift, sdcard, sleep_options, stock_firmware, update_bundle, usb_gadget
 from .actions import action_for, action_label
 from .fingerprint_state import FINGERS
 from .i18n import N_, _
@@ -37,7 +37,7 @@ def fingerprint_needs_stock(device):
 
 def has_other_options(device):
     return (charge_limit.available() or device.has("bixby-key") or sleep_options.available(device)
-            or pixel_shift.available(device))
+            or pixel_shift.available(device) or sdcard.available(device))
 
 
 def pages(device):

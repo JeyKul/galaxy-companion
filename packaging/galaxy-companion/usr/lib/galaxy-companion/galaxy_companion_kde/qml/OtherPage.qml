@@ -93,4 +93,17 @@ FormCard.FormCardPage {
             onActivated: pixelShift.set(shiftMode.currentIndex, currentIndex)
         }
     }
+
+    // The memory card, where the device has a slot
+    readonly property var card: sdCard.state
+    FormCard.FormHeader { title: tr("Storage"); visible: page.card.available }
+    FormCard.FormCard {
+        visible: page.card.available
+        FormCard.FormSwitchDelegate {
+            text: tr("Mount the memory card at login")
+            description: page.card.error || tr("Its files are in the file manager right away, without opening it first")
+            checked: page.card.atLogin
+            onToggled: sdCard.setAtLogin(checked)
+        }
+    }
 }

@@ -71,6 +71,7 @@ own package, under `/usr/share/galaxy-companion/devices/<id>.json`.
 | `usb-gadget` | USB Gadgets page: what the device is to a computer, through the port's gadget daemon ([below](#usb-gadgets)) | the daemon on the bus |
 | `sleep-options` | "Other" page: lock the screen when sleeping, Wi-Fi while asleep ([below](#sleep-options)) | no |
 | `pixel-shift` | "Other" page: OLED pixel shift against burn-in ([below](#pixel-shift)) | no |
+| `sdcard` | "Other" page: mount the memory card at login ([below](#memory-card)) | no |
 
 `updates` with `"backend": "pacman"` instead of a GitHub repository gives the
 System updates page ([below](#system-updates-through-pacman)); a `fingerprint`
@@ -157,7 +158,8 @@ All sections are optional; only the ones a listed feature needs are read.
                   "needs": "/var/lib/gts7xl-fp/root/fp-hal"},  // missing: "get the stock firmware" hint
   "sleep": {"wifi_config": "/etc/gts7xl/sleep.conf"},       // see "Sleep options"
   "pixel_shift": {"system_config": "/etc/gts7xl/pixelshift.conf",
-                  "user_config": "gts7xl/pixelshift.conf"}  // see "Pixel shift"
+                  "user_config": "gts7xl/pixelshift.conf"}, // see "Pixel shift"
+  "sdcard": {"by_path": "platform-8804000.mmc"}            // see "Memory card"
 }
 ```
 
@@ -354,4 +356,15 @@ INTERVAL=60                   # seconds between two moves; Companion offers 30, 
 - `pixel_shift.user_config`: path under `$XDG_CONFIG_HOME` (usually `~/.config`)
   that Companion writes, per user, without root. The overlay should pick up
   changes on its own (inotify), so no restart is needed.
+
+## Memory card
+
+`sdcard` adds a Storage section to the "Other" page with one switch: mount the
+memory card at login. `sdcard.by_path` is the slot's name under
+`/dev/disk/by-path/` (the partitions are `<name>-partN`). The switch writes or
+removes `~/.config/autostart/galaxy-companion-sdcard.desktop`, which runs
+`/usr/libexec/galaxy-companion-mount-sdcard`: it mounts every partition with a
+filesystem through udisks, as the user. For that to work without an admin
+password the port must have udisks treat the card as removable
+(`UDISKS_SYSTEM=0` on the slot, if it would count as a system device).
 

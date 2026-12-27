@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Mount the memory card at login (Galaxy Companion > Other), as the desktop user,
+# through udisks like a file manager would. $1: the card slot's /dev/disk/by-path
+# name (profile sdcard.by_path). Every partition with a filesystem; the whole card
+# when it has no partition table.
+[ -n "${1:-}" ] || exit 0
+slot=/dev/disk/by-path/$1
+# The card may come up a little after the session
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -e "$slot" ] && break; sleep 1; done
+[ -e "$slot" ] || exit 0
+found=
+for dev in "$slot"-part*; do
+	[ -e "$dev" ] || continue
+	found=1
+	udisksctl mount --no-user-interaction -b "$dev" >/dev/null 2>&1
+done
+[ -n "$found" ] || udisksctl mount --no-user-interaction -b "$slot" >/dev/null 2>&1
+exit 0

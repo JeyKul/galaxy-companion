@@ -11,7 +11,8 @@ import os
 import sys
 
 from PySide6.QtCore import QUrl
-from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
 from . import bridge
@@ -24,7 +25,10 @@ SCHEMA = bridge.SCHEMA
 
 def main():
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
-    app = QGuiApplication(sys.argv)
+    # QApplication, not QGuiApplication: Plasma's file dialog (with its Places and
+    # devices, like the microSD card) and the org.kde.desktop style need widgets;
+    # without them FileDialog falls back to Qt Quick's own, which lists no devices
+    app = QApplication(sys.argv)
     app.setApplicationName("Galaxy Companion")
     app.setOrganizationDomain("agcarbajo.github.io")
     app.setDesktopFileName(APP_ID + ".KDE")
@@ -48,6 +52,7 @@ def main():
         "usbGadget": bridge.UsbGadget(),
         "sleepOptions": bridge.SleepOptions(),
         "pixelShift": bridge.PixelShift(),
+        "sdCard": bridge.SdCard(),
         "keyboardReport": bridge.KeyboardReport(),
     }
     engine = QQmlApplicationEngine()

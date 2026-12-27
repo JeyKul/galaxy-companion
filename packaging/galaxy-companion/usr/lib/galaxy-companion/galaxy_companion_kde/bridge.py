@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from galaxy_companion import (VERSION, boot_sets, charge_limit, device, device_image, keyboard_diagnostics,
-                              keys, led_rules, page_models, pacman_update, pixel_shift, sleep_options, stock_firmware, system_summary,
+                              keys, led_rules, page_models, pacman_update, pixel_shift, sdcard, sleep_options, stock_firmware, system_summary,
                               usb_gadget)
 from galaxy_companion.actions import actions_for
 from galaxy_companion.app_update_flow import AppUpdateFlow, schedule_weekly_checks
@@ -857,6 +857,29 @@ class PixelShift(QObject):
             self._error = ""
         except (OSError, IndexError, ValueError):
             self._error = _("Couldn't change the pixel shift")
+        self.changed.emit()
+
+
+class SdCard(QObject):
+    """Mount the memory card at login (sdcard)."""
+
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._error = ""
+
+    @Property("QVariantMap", notify=changed)
+    def state(self):
+        return {"available": sdcard.available(), "atLogin": sdcard.mount_at_login(), "error": self._error}
+
+    @Slot(bool)
+    def setAtLogin(self, on):
+        try:
+            sdcard.set_mount_at_login(on)
+            self._error = ""
+        except OSError:
+            self._error = _("Couldn't change the setting")
         self.changed.emit()
 
 

@@ -23,7 +23,8 @@
     "stock-firmware",
     "usb-gadget",
     "sleep-options",
-    "pixel-shift"
+    "pixel-shift",
+    "sdcard"
   ],
   "stock_firmware": {
     "keep": [
@@ -90,5 +91,8 @@
   "pixel_shift": {
     "system_config": "/etc/gts7xl/pixelshift.conf",
     "user_config": "gts7xl/pixelshift.conf"
+  },
+  "sdcard": {
+    "by_path": "platform-8804000.mmc"
   }
 }
