@@ -3,7 +3,10 @@
 from html import escape
 import re
 from urllib.parse import urlsplit
-from markdown_it import MarkdownIt
+try:
+    from markdown_it import MarkdownIt
+except ImportError:     # optional (python-markdown-it-py): release notes as plain text
+    MarkdownIt = None
 
 
 def inline(tokens):
@@ -35,6 +38,8 @@ def inline(tokens):
 
 def markup(source):
     source = re.sub(r"<!--.*?-->", "", source or "", flags=re.S)[:128 * 1024]
+    if MarkdownIt is None:
+        return escape(source)
     parser = MarkdownIt("commonmark", {"html": False, "maxNesting": 20}).enable(["table", "strikethrough"])
     output, lists = [], []
     for token in parser.parse(source):
