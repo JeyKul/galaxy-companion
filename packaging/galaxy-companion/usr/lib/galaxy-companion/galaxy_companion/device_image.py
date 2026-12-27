@@ -1,77 +1,69 @@
 # SPDX-License-Identifier: MIT
-"""The device's official product image, as Samsung's Settings app shows it.
+"""The device's official product image, as Samsung shows it for a device.
 
-One UI's Settings gets it through SCPMAgent (com.samsung.android.scpm) from
-Samsung's servers; this follows the same requests:
+Samsung Account (com.osp.app.signin) shows a registered device's picture
+from a public file store, without an account or a token:
 
-1. GET https://ers.samsungcloud.com/ers/v1/endpoints: the "play" (identity)
-   and "odm" (product data) hosts.
-2. POST {play}/identity/v2/device/register: a device token, no account. The
-   ids sent are PBKDF2 hashes of made-up values, so no real identifier of
-   this device leaves it.
-3. POST {odm}/pki/v2/products/fetch-by-model-names-and-colors: the images
-   for model and colour.
-4. GET {odm}/pki/v1/files/<id> with the token: the PNG.
+    GET https://resources.samsungosp.com/v1/products/<model code>.json
+        {"modelName", "modelCode", "marketingName",
+         "images": [{"url": ".../images/<code>_330x330.png", "resolution"}]}
 
-The colour comes from the device's product code: Samsung writes it to the EFS
-partition (imei/prodcode.dat; One UI reads it as ril.product_code), and
-galaxy-companion-product-code copies it once to PRODUCT_CODE_FILE (a profile
-may name another file). The code also gives the model number of a device
-without a profile. Without a code, Samsung's default colour for the model.
-The image is cached and asked for again only when it is missing.
-Details: https://github.com/JeyKul/Samsung_Device_Image
+<model code> is a full product code (SM-T970NDBECHN: model, colour, market)
+or a bare model (SM-T970: its default colour). The store keeps a colour
+under some markets' codes only, which need not include this device's, so
+the device's colour is looked for in this order:
+
+1. the device's own code (SM-X910NZEIEUX);
+2. the same code in other markets, the last three letters
+   (SM-X910NZEIEUX -> SM-X910NZEIEUB);
+3. the default product's code with this device's colour letters in it
+   (SM-T970NZKECHN -> SM-T970NDBECHN), in its own and in other markets.
+
+Then comes the model's default picture, and with no picture at all the
+caller keeps its generic icon. A colour can take a few dozen small requests,
+once: the result is cached, and asked for again only when it is missing.
+
+The product code comes from the EFS partition (imei/prodcode.dat; One UI
+reads it as ril.product_code); galaxy-companion-product-code copies it once
+to PRODUCT_CODE_FILE (a profile may name another file). It also gives the
+model of a device without a profile.
 """
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
-import secrets
-import time
+import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from gi.repository import GLib
 
-APP_ID = "o5xg4fkos4"          # SCPMAgent's Samsung Cloud app id
-APP_VERSION = "3.3.11.2"
-CORE_SDK = "1.2.000012"
-DOS_SDK = "1.0.0807"
+STORE = "https://resources.samsungosp.com/v1/products/"
 TIMEOUT = 20
-# 1 = 330x330, 2 = 180x180, 3 = 120x120
-IMAGE_TYPE = "1"
-# Registration wants a valid country and sales code; they do not change the images.
-COUNTRY, CSC = "DEU", "DBT"
-
-
+RESOLUTION = "330x330"
 PRODUCT_CODE_FILE = "/var/lib/galaxy-companion/product-code"
+CODE_RE = re.compile(r"[A-Z0-9-]{4,24}")
+# Market (CSC) suffixes the store most often keeps colours under, most likely
+# first: Europe, the Americas, Asia. The Tab S9 Ultra's beige is under EUB,
+# XAR, XSA, KOO and INS, not under its EUX or the default product's XID.
+MARKETS = ("EUB", "XAR", "XSA", "KOO", "INS", "EUX", "XEF", "DBT", "XEO",
+           "ITV", "XEU", "PHE", "XXV", "XID", "ZTO", "XME", "XNZ", "TGY",
+           "XTC", "CHN")
 
 
 def cache_dir():
     return Path(GLib.get_user_cache_dir()) / "galaxy-companion" / "device-image"
 
 
-def _ua(model, lib, version):
-    return (f"{model}; Linux; com.samsung.android.scpm={APP_VERSION}; "
-            f"android sdk=30, sw=11; {lib}={version};")
-
-
-def _strong_id(value):
-    # SCPM's DeviceId.generateStrongDeviceIDHash: PBKDF2WithHmacSHA1, salt "LINDOR", 30 rounds, 128 bits
-    return hashlib.pbkdf2_hmac("sha1", value.encode(), b"LINDOR", 30, 16).hex()
-
-
-def _call(method, url, headers, body=None):
-    data = json.dumps(body).encode() if body is not None else None
-    headers = dict(headers)
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+def _get(url):
+    """(status, body); HTTP errors are a status, network errors raise OSError."""
+    request = urllib.request.Request(url, headers={"User-Agent": "galaxy-companion"})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return response.status, response.read()
     except urllib.error.HTTPError as error:
-        return error.code, error.read()
+        return error.code, b""
 
 
 def colour_candidates(model, product_code):
@@ -121,95 +113,78 @@ def read_product_code(path):
         return ""
 
 
-class Client:
-    def __init__(self, model):
-        self.model = model
-        self.odm = None
-        self.token = None
-
-    def _register(self):
-        status, body = _call("GET", "https://ers.samsungcloud.com/ers/v1/endpoints", {
-            "x-sc-app-id": APP_ID, "x-sc-device-model": self.model, "x-sc-os-type": "android",
-            "x-sc-os-version": "30", "x-sc-network-mnc": "", "x-sc-network-mcc": "",
-            "x-sc-device-csc": CSC, "x-sc-device-cc": COUNTRY, "User-Agent": _ua(self.model, "core", CORE_SDK)})
-        if status != 200:
-            raise OSError(f"Samsung endpoint discovery failed ({status})")
-        endpoints = json.loads(body)
-        headers = {"User-Agent": _ua(self.model, "core", CORE_SDK), "x-sc-app-id": APP_ID,
-                   "x-sc-cdid": _strong_id(secrets.token_hex(8)),
-                   "x-sc-pdid": _strong_id("R" + secrets.token_hex(5).upper())}
-        payload = {"app": {"version": APP_VERSION, "sdkVersion": CORE_SDK},
-                   "device": {"osType": "android", "osVersion": "30", "platformVersion": "30000",
-                              "type": "tablet", "countryCode": COUNTRY, "modelName": self.model,
-                              "alias": "Galaxy", "osUserId": "0", "osUserInfoFlag": "0",
-                              "modelCode": self.model, "csc": CSC}}
-        url = f"{endpoints['play']}/identity/v2/device/register?deviceCurrentTime={int(time.time() * 1000)}"
-        status, body = _call("POST", url, headers, payload)
-        if status != 200:
-            raise OSError(f"Samsung device registration failed ({status})")
-        token = next(t for t in json.loads(body)["tokens"] if t["type"] == "device")
-        self.odm = endpoints["odm"]
-        self.token = "Bearer " + token["accessToken"]
-
-    def _auth(self):
-        if not self.token:
-            self._register()
-        return {"User-Agent": _ua(self.model, "dos", DOS_SDK), "Authorization": self.token,
-                "x-sc-network": "wifi"}
-
-    def lookup(self, pairs):
-        """{(model, colour): product} for the pairs Samsung knows."""
-        if not pairs:
-            return {}
-        payload = {"modelNamesAndColors": [{"modelName": m, "color": c} for m, c in pairs]}
-        status, body = _call("POST", self.odm_url() + "/pki/v2/products/fetch-by-model-names-and-colors",
-                             self._auth(), payload)
-        if status != 200:
-            raise OSError(f"Samsung product lookup failed ({status})")
-        found = json.loads(body).get("products") or {}
-        return {(m, c): found[m][c] for m, c in pairs if c in (found.get(m) or {})}
-
-    def default(self, model):
-        """The model's default colour: (colour, product), or None."""
-        status, body = _call("POST", self.odm_url() + "/pki/v2/products/fetch", self._auth(),
-                             {"modelNames": [model]})
-        if status != 200:
-            raise OSError(f"Samsung product lookup failed ({status})")
-        product = (json.loads(body).get("products") or {}).get(model)
-        return (product.get("color") or "", product) if product else None
-
-    def odm_url(self):
-        if not self.odm:
-            self._register()
-        return self.odm
-
-    def download(self, api):
-        status, body = _call("GET", self.odm_url() + api, self._auth())
-        if status != 200:
-            raise OSError(f"Samsung image download failed ({status})")
-        return body
+def product(code):
+    """The store's product for a full product code or a bare model, or None."""
+    if not CODE_RE.fullmatch(code or ""):
+        return None
+    status, body = _get(STORE + code + ".json")
+    if status in (403, 404):            # S3 answers a missing key with either
+        return None
+    if status != 200:
+        raise OSError(f"Samsung's product store answered {status}")
+    try:
+        found = json.loads(body)
+    except ValueError as error:
+        raise OSError(f"Samsung's product store sent no JSON: {error}") from error
+    return found if found.get("images") else None
 
 
-def _cache_name(model, colour, product_code):
-    if model:
-        return f"{model}{'_' + colour if colour else ''}.png"
-    return f"{product_code}.png"
+def _swapped(default_code, model, colours):
+    """The default product's code with each colour put where its own colour
+    sits: right after the model or one letter later (SM-T970N ZK ECHN)."""
+    codes = []
+    for colour in colours:
+        for at in (len(model), len(model) + 1):
+            if at + 2 <= len(default_code):
+                code = default_code[:at] + colour + default_code[at + 2:]
+                if code != default_code and code not in codes:
+                    codes.append(code)
+    return codes
+
+
+def other_markets(code):
+    """The same model, colour and variant in the other MARKETS: a product
+    code ends in its three-letter market (SM-X910NZEI EUX)."""
+    code = (code or "").strip().upper()
+    if len(code) < 11 or not code[-3:].isalpha():
+        return []
+    return [code[:-3] + market for market in MARKETS if code[:-3] + market != code]
+
+
+def _cache_name(model, product_code):
+    """One picture per device: named after its product code when it has one,
+    so a default colour cached before the code was known is not kept for it."""
+    return (product_code or model) + ".png"
 
 
 def cached(model, product_code=""):
     """The cached image for this device, or None."""
-    directory = cache_dir()
-    names = ([_cache_name(model, c, "") for c in colour_candidates(model, product_code) + [""]]
-             if model else [_cache_name("", "", product_code)] if product_code else [])
-    for name in names:
-        path = directory / name
-        if path.is_file() and path.stat().st_size > 0:
-            return path
+    model = (model or "").strip().upper()
+    product_code = (product_code or "").strip().upper()
+    if not model and not product_code:
+        return None
+    path = cache_dir() / _cache_name(model, product_code)
+    if path.is_file() and path.stat().st_size > 0:
+        return path
+    return None
+
+
+def _first(codes, tried):
+    """The store's product for the first of codes it keeps, or None; codes
+    already asked for are skipped."""
+    for code in codes:
+        if code in tried:
+            continue
+        tried.add(code)
+        found = product(code)
+        if found:
+            return found
     return None
 
 
 def fetch(model, product_code=""):
-    """Download the image into the cache; returns its path. Raises OSError.
+    """Download the image into the cache; returns its path. Raises OSError,
+    and a network error caches nothing, so the next start tries again.
 
     With a model, the product code only picks the colour; without one, the
     model comes from the product code too."""
@@ -217,29 +192,65 @@ def fetch(model, product_code=""):
     product_code = (product_code or "").strip().upper()
     if not model and not product_code:
         raise OSError("neither a model number nor a product code")
-    client = Client(model or product_code[:7])
+    tried = set()
+    found = None
+    if product_code:
+        found = _first([product_code] + other_markets(product_code), tried)
     pairs = ([(model, c) for c in colour_candidates(model, product_code)] if model
              else model_candidates(product_code))
-    known = client.lookup(pairs)
-    pair = next((p for p in pairs if p in known), None)
-    if pair:
-        product, colour_named = known[pair], pair[1]
-    elif model:
-        default = client.default(model)
+    models = list(dict.fromkeys([model] if model else [m for m, _ in pairs]))
+    for m in models:
+        if found:
+            break
+        default = product(m)
         if not default:
-            raise OSError(f"Samsung has no product data for {model}")
-        product, colour_named = default[1], ""
-    else:
-        raise OSError(f"Samsung knows no device for product code {product_code}")
-    images = product.get("images") or []
-    image = next((i for i in images if i.get("type") == IMAGE_TYPE), images[0] if images else None)
-    if not image:
-        raise OSError(f"Samsung has no image for {model or product_code}")
-    data = client.download(image["file"]["downloadApi"])
+            continue
+        colours = [c for mm, c in pairs if mm == m]
+        swapped = _swapped(default.get("modelCode") or "", m, colours)
+        found = (_first(swapped, tried)
+                 or _first([c for code in swapped for c in other_markets(code)], tried)
+                 or default)
+    if not found:
+        raise OSError(f"Samsung has no picture for {model or product_code}")
+    name = _cache_name(model, product_code)[:-len(".png")]
+    images = found.get("images") or []
+    image = next((i for i in images if i.get("resolution") == RESOLUTION), images[0])
+    url = image.get("url") or ""
+    if urllib.parse.urlsplit(url).hostname != urllib.parse.urlsplit(STORE).hostname:
+        raise OSError("Samsung's product store pointed somewhere else")
+    status, data = _get(url)
+    if status != 200 or not data.startswith(b"\x89PNG"):
+        raise OSError(f"Samsung image download failed ({status})")
     directory = cache_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / _cache_name(model, colour_named, product_code)
+    path = directory / f"{name}.png"
     temporary = path.with_suffix(".part")
     temporary.write_bytes(data)
     os.replace(temporary, path)
     return path
+
+
+def load(device, settings, on_ready):
+    """Call on_ready(path) with this device's picture, from the cache at once
+    or downloaded on a thread and delivered through the GLib main loop.
+    Nothing happens when the picture is turned off or cannot be had: the
+    caller keeps its generic icon."""
+    if not settings.get_boolean("official-device-image"):
+        return
+    code = product_code(device)
+    if not device.model and not code:
+        return
+    path = cached(device.model, code)
+    if path:
+        on_ready(path)
+        return
+
+    def worker():
+        try:
+            found = fetch(device.model, code)
+        except (OSError, ValueError, KeyError, StopIteration) as error:
+            print(f"No device image: {error}", flush=True)
+            return
+        GLib.idle_add(lambda: on_ready(found) and False)
+
+    threading.Thread(target=worker, daemon=True).start()

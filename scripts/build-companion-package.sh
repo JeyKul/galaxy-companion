@@ -33,9 +33,8 @@ EOF
 glib-compile-resources --sourcedir="$resource_dir" \
 	--target="$resource_dir/io.github.agcarbajo.GalaxyCompanion.gresource" \
 	"$resource_dir/io.github.agcarbajo.GalaxyCompanion.gresource.xml"
-rm "$resource_dir/io.github.agcarbajo.GalaxyCompanion.gresource.xml" \
-	"$resource_dir/spen-tip-left.svg" \
-	"$resource_dir/spen-tip-right.svg"
+# The drawings stay as files too: the KDE front end (Qt) cannot read a GResource.
+rm "$resource_dir/io.github.agcarbajo.GalaxyCompanion.gresource.xml"
 
 # Load the resource before Python starts importing the UI.
 sed -i '5i\from gi.repository import Gio\nGio.resources_register(Gio.Resource.load("/usr/share/galaxy-companion/io.github.agcarbajo.GalaxyCompanion.gresource"))' \
@@ -52,13 +51,12 @@ find "$staging/usr/lib/galaxy-companion" -type d -name '__pycache__' -empty -del
 chown -R root:root "$staging"
 find "$staging" -type d -exec chmod 0755 {} +
 find "$staging" -type f -exec chmod 0644 {} +
-chmod 0755 "$staging/usr/bin/galaxy-companion" \
-	"$staging/usr/bin/gts9u-update" \
-	"$staging/DEBIAN/postinst" "$staging/DEBIAN/postrm"
-# Everything in libexec is something polkit or the window runs, so mark the
-# whole directory rather than a list: the boot helpers were missing from the
-# list they were meant to be on, and shipped unexecutable because of it.
-find "$staging/usr/libexec" -type f -exec chmod 0755 {} +
+chmod 0755 "$staging/DEBIAN/postinst" "$staging/DEBIAN/postrm"
+# Everything in bin and libexec is run (by a launcher, polkit or the window),
+# so mark the whole directories rather than a list: the boot helpers and
+# then the KDE launcher were missing from the list they were meant to be on,
+# and shipped unexecutable because of it.
+find "$staging/usr/bin" "$staging/usr/libexec" -type f -exec chmod 0755 {} +
 find "$staging" -exec touch -h -d '@0' {} +
 
 dpkg-deb --root-owner-group --build "$staging" "$deb"

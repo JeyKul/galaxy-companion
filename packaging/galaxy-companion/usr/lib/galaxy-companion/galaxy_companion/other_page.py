@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 """Settings that fit no other page.  The page exists only when one applies."""
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gtk
 
 from . import charge_limit
 from . import device
+from . import page_models
+from . import sleep_options
 from .i18n import _
-
-CHARGE_HELPER = "/usr/libexec/galaxy-companion-charge-limit"
 
 
 def has_options():
-    return charge_limit.available() or device.current().has("bixby-key")
+    return page_models.has_other_options(device.current())
 
 
 class OtherPage(Adw.PreferencesPage):
@@ -23,6 +23,8 @@ class OtherPage(Adw.PreferencesPage):
             self.add(self._bixby_group())
         if charge_limit.available():
             self.add(self._battery_group())
+        if sleep_options.available():
+            self.add(self._sleep_group())
 
     # -- Bixby button ---------------------------------------------------------
 
@@ -30,11 +32,8 @@ class OtherPage(Adw.PreferencesPage):
         """The same actions and chooser as the S Pen button."""
         group = Adw.PreferencesGroup(title=_("Bixby button"), description=_(
             "Choose what the side button below the volume keys does."))
-        for gesture, title, subtitle in (
-                ("single-press", _("Single press"), _("Press and release the Bixby button")),
-                ("double-press", _("Double press"), _("Press the button twice")),
-                ("long-press", _("Press and hold"), _("Keep the button pressed"))):
-            group.add(self.window._action_row(f"bixby-{gesture}", title, subtitle))
+        for setting, title, subtitle in page_models.action_rows("bixby-", page_models.BIXBY_GESTURES):
+            group.add(self.window._action_row(setting, title, subtitle))
         return group
 
     # -- battery charge limit --------------------------------------------------
@@ -64,22 +63,10 @@ class OtherPage(Adw.PreferencesPage):
         if self._applying:
             return
         enabled = self.limit_switch.get_active()
-        limit = self.levels[self.limit_level.get_selected()]
         # The level only matters while limiting is on.
         self.limit_level.set_visible(enabled)
-        try:
-            process = Gio.Subprocess.new(["pkexec", CHARGE_HELPER, "set", "on" if enabled else "off", str(limit)],
-                                         Gio.SubprocessFlags.STDERR_SILENCE)
-        except GLib.Error:
-            self._restore()
-            return
-        process.wait_check_async(None, self._limit_applied)
-
-    def _limit_applied(self, process, result):
-        try:
-            process.wait_check_finish(result)
-        except GLib.Error:
-            self._restore()
+        charge_limit.request(enabled, self.levels[self.limit_level.get_selected()],
+                             lambda ok: None if ok else self._restore())
 
     def _restore(self):
         """Show what is really in effect after a refused or failed change."""
@@ -90,3 +77,33 @@ class OtherPage(Adw.PreferencesPage):
         self.limit_level.set_visible(state["enabled"])
         self.limit_level.set_subtitle(_("Couldn't change the charge limit"))
         self._applying = False
+
+    # -- sleep -------------------------------------------------------------------
+
+    def _sleep_group(self):
+        group = Adw.PreferencesGroup(title=_("Sleep"))
+        lock = Adw.SwitchRow(title=_("Lock the screen when sleeping"), active=sleep_options.lock_on_sleep(),
+                             subtitle=_("Off, the device goes to sleep a few seconds sooner"))
+        lock.connect("notify::active", lambda row, _p: sleep_options.set_lock_on_sleep(row.get_active()))
+        group.add(lock)
+        if sleep_options.has_wifi():
+            self.wifi_sleep = Adw.SwitchRow(title=_("Stay connected to Wi-Fi while sleeping"),
+                                            active=sleep_options.wifi_mode() == "wow",
+                                            subtitle=_("Messages arrive while the screen is off, but the battery lasts "
+                                                       "about a third as long"))
+            self._wifi_applying = False
+            self.wifi_sleep.connect("notify::active", self._wifi_changed)
+            group.add(self.wifi_sleep)
+        return group
+
+    def _wifi_changed(self, row, _pspec):
+        if self._wifi_applying:
+            return
+
+        def done(ok):
+            if not ok:
+                self._wifi_applying = True
+                row.set_active(sleep_options.wifi_mode() == "wow")
+                row.set_subtitle(_("Couldn't change the Wi-Fi setting"))
+                self._wifi_applying = False
+        sleep_options.request_wifi("wow" if row.get_active() else "off", done)
