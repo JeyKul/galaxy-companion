@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Device profiles: matching, auto-detection, overrides, and the pages each gets."""
+import dataclasses
 import json
 import os
 from pathlib import Path
@@ -139,6 +140,21 @@ class ProfileTests(unittest.TestCase):
     def test_forced_device(self):
         os.environ["GALAXY_COMPANION_DEVICE"] = "gts9uwifi"
         self.assertEqual(self.resolve(("samsung,star2lte",)).id, "gts9uwifi")
+
+    def test_pixel_shift_user_file_over_system_file(self):
+        from galaxy_companion import pixel_shift
+        system = Path(self.temp.name) / "pixelshift.conf"
+        system.write_text("# defaults\nPIXELSHIFT=light\nINTERVAL=30\n")
+        dev = self.resolve(("samsung,gts7xlwifi",))
+        dev = dataclasses.replace(dev, pixel_shift={"system_config": str(system), "user_config": "port/pixelshift.conf"})
+        os.environ["XDG_CONFIG_HOME"] = self.temp.name
+        self.assertTrue(pixel_shift.available(dev))
+        self.assertEqual(pixel_shift.settings(dev), ("light", 30))
+        pixel_shift.write("medium", 300, dev)
+        self.assertEqual(pixel_shift.settings(dev), ("medium", 300))
+        self.assertIn("PIXELSHIFT=light", system.read_text())
+        dev = dataclasses.replace(dev, features=dev.features - {"pixel-shift"})
+        self.assertFalse(pixel_shift.available(dev))
 
     def test_broken_profiles_are_skipped(self):
         broken = Path(self.temp.name) / "broken"

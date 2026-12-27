@@ -5,6 +5,7 @@ from gi.repository import Adw, Gtk
 from . import charge_limit
 from . import device
 from . import page_models
+from . import pixel_shift
 from . import sleep_options
 from .i18n import _
 
@@ -25,6 +26,8 @@ class OtherPage(Adw.PreferencesPage):
             self.add(self._battery_group())
         if sleep_options.available():
             self.add(self._sleep_group())
+        if pixel_shift.available():
+            self.add(self._display_group())
 
     # -- Bixby button ---------------------------------------------------------
 
@@ -107,3 +110,32 @@ class OtherPage(Adw.PreferencesPage):
                 row.set_subtitle(_("Couldn't change the Wi-Fi setting"))
                 self._wifi_applying = False
         sleep_options.request_wifi("wow" if row.get_active() else "off", done)
+
+    # -- display -----------------------------------------------------------------
+
+    def _display_group(self):
+        group = Adw.PreferencesGroup(title=_("Display"))
+        mode, interval = pixel_shift.settings()
+        modes = [_("Off"), _("Light, 1 pixel in 4 off"), _("Medium, 1 pixel in 2 off")]
+        self.shift_mode = Adw.ComboRow(title=_("Pixel shift"), model=Gtk.StringList.new(modes),
+                                       subtitle=_("Rests the screen's pixels in turn, against burn-in. "
+                                                  "Makes the screen a little darker"))
+        self.shift_mode.set_selected(pixel_shift.MODES.index(mode))
+        intervals = [_("Every 30 seconds"), _("Every minute"), _("Every 5 minutes")]
+        self.shift_interval = Adw.ComboRow(title=_("Move the pattern"), model=Gtk.StringList.new(intervals))
+        self.shift_interval.set_selected(pixel_shift.INTERVALS.index(interval)
+                                         if interval in pixel_shift.INTERVALS else 1)
+        self.shift_interval.set_sensitive(mode != "off")
+        self.shift_mode.connect("notify::selected", self._shift_changed)
+        self.shift_interval.connect("notify::selected", self._shift_changed)
+        group.add(self.shift_mode)
+        group.add(self.shift_interval)
+        return group
+
+    def _shift_changed(self, _row, _pspec):
+        mode = pixel_shift.MODES[self.shift_mode.get_selected()]
+        self.shift_interval.set_sensitive(mode != "off")
+        try:
+            pixel_shift.write(mode, pixel_shift.INTERVALS[self.shift_interval.get_selected()])
+        except (OSError, IndexError, ValueError):
+            self.shift_mode.set_subtitle(_("Couldn't change the pixel shift"))

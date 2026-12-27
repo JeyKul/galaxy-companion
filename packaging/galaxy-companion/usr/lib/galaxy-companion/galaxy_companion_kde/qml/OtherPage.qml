@@ -70,4 +70,27 @@ FormCard.FormCardPage {
             onToggled: sleepOptions.setStayConnected(checked)
         }
     }
+
+    // OLED pixel shift, where the port has an overlay for it
+    readonly property var shift: pixelShift.state
+    FormCard.FormHeader { title: tr("Display"); visible: page.shift.available }
+    FormCard.FormCard {
+        visible: page.shift.available
+        FormCard.FormComboBoxDelegate {
+            id: shiftMode
+            text: tr("Pixel shift")
+            description: page.shift.error || tr("Rests the screen's pixels in turn, against burn-in. Makes the screen a little darker")
+            model: [tr("Off"), tr("Light, 1 pixel in 4 off"), tr("Medium, 1 pixel in 2 off")]
+            currentIndex: page.shift.mode
+            onActivated: pixelShift.set(currentIndex, shiftInterval.currentIndex)
+        }
+        FormCard.FormComboBoxDelegate {
+            id: shiftInterval
+            enabled: page.shift.mode !== 0
+            text: tr("Move the pattern")
+            model: [tr("Every 30 seconds"), tr("Every minute"), tr("Every 5 minutes")]
+            currentIndex: page.shift.interval
+            onActivated: pixelShift.set(shiftMode.currentIndex, currentIndex)
+        }
+    }
 }

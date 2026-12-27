@@ -48,6 +48,7 @@ FEATURES = (
     "fingerprint",     # fprintd reader
     "stock-firmware",  # Samsung firmware download for blobs a port takes from it
     "sleep-options",   # lock on sleep, Wi-Fi while asleep (profile sleep.wifi_config)
+    "pixel-shift",     # OLED pixel shift overlay (profile pixel_shift.user_config)
     "usb-gadget",      # a port's USB gadget daemon (profile usb_gadget.bus_name): what the device is to a computer
     "flashlight",      # camera flash LED driven by a device helper
     "dual-boot",       # Android/Linux boot partition swapping
@@ -90,6 +91,7 @@ class Device:
     fingerprint: dict = field(default_factory=dict)
     sleep: dict = field(default_factory=dict)
     usb_gadget: dict = field(default_factory=dict)
+    pixel_shift: dict = field(default_factory=dict)
     port: dict = field(default_factory=dict)
     profile_path: str = ""
 
@@ -242,6 +244,7 @@ def build(data, compatible=(), model="", detected=frozenset()):
         fingerprint=data.get("fingerprint", {}),
         sleep=data.get("sleep", {}),
         usb_gadget=data.get("usb_gadget", {}),
+        pixel_shift=data.get("pixel_shift", {}),
         port=data.get("port", {}),
         profile_path=data.get("profile_path", ""),
     )

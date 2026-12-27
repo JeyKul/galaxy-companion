@@ -47,6 +47,7 @@ def main():
         "pacmanUpdate": bridge.PacmanUpdate(),
         "usbGadget": bridge.UsbGadget(),
         "sleepOptions": bridge.SleepOptions(),
+        "pixelShift": bridge.PixelShift(),
         "keyboardReport": bridge.KeyboardReport(),
     }
     engine = QQmlApplicationEngine()

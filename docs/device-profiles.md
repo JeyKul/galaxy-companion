@@ -70,6 +70,7 @@ own package, under `/usr/share/galaxy-companion/devices/<id>.json`.
 | `stock-firmware` | Stock firmware page: Samsung's firmware for the parts of a port taken from it ([below](#stock-firmware)) | no |
 | `usb-gadget` | USB Gadgets page: what the device is to a computer, through the port's gadget daemon ([below](#usb-gadgets)) | the daemon on the bus |
 | `sleep-options` | "Other" page: lock the screen when sleeping, Wi-Fi while asleep ([below](#sleep-options)) | no |
+| `pixel-shift` | "Other" page: OLED pixel shift against burn-in ([below](#pixel-shift)) | no |
 
 `updates` with `"backend": "pacman"` instead of a GitHub repository gives the
 System updates page ([below](#system-updates-through-pacman)); a `fingerprint`
@@ -153,7 +154,9 @@ All sections are optional; only the ones a listed feature needs are read.
                              "diameter": 0.0341},           // fraction of its long side
                   "native": "landscape",                    // orientation x/y are given in
                   "animations": "/var/lib/gts7xl-fp-ui"},   // the maker's Lottie files, optional
-  "sleep": {"wifi_config": "/etc/gts7xl/sleep.conf"}        // see "Sleep options"
+  "sleep": {"wifi_config": "/etc/gts7xl/sleep.conf"},       // see "Sleep options"
+  "pixel_shift": {"system_config": "/etc/gts7xl/pixelshift.conf",
+                  "user_config": "gts7xl/pixelshift.conf"}  // see "Pixel shift"
 }
 ```
 
@@ -326,4 +329,23 @@ progress; otherwise a ring does. Lighting the sensor itself is the port's job
   `WIFI_IN_SLEEP=off` (Wi-Fi off for the sleep, back after wake) or
   `WIFI_IN_SLEEP=wow` (stay connected and wake for incoming packets), through
   `galaxy-companion-sleep` and pkexec. Other lines are kept.
+
+## Pixel shift
+
+`pixel-shift` adds a Display section to the "Other" page for a port that ships an
+overlay which switches a share of the panel's pixels off in a pattern and moves
+it now and then (the Galaxy Tab S7+ port's `gts7xl-pixelshift-wl`). Companion only
+writes its settings; drawing is the overlay's job.
+
+The overlay reads shell-style files, the user's over the system's:
+
+```
+PIXELSHIFT=off|light|medium   # light: 1 pixel in 4 off, medium: 1 in 2
+INTERVAL=60                   # seconds between two moves; Companion offers 30, 60, 300
+```
+
+- `pixel_shift.system_config`: the port's defaults, read only.
+- `pixel_shift.user_config`: path under `$XDG_CONFIG_HOME` (usually `~/.config`)
+  that Companion writes, per user, without root. The overlay should pick up
+  changes on its own (inotify), so no restart is needed.
 

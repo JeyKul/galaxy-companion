@@ -22,7 +22,8 @@
     "fingerprint",
     "stock-firmware",
     "usb-gadget",
-    "sleep-options"
+    "sleep-options",
+    "pixel-shift"
   ],
   "stock_firmware": {
     "keep": [
@@ -84,5 +85,9 @@
   },
   "usb_gadget": {
     "bus_name": "org.gts7xl.Gadget"
+  },
+  "pixel_shift": {
+    "system_config": "/etc/gts7xl/pixelshift.conf",
+    "user_config": "gts7xl/pixelshift.conf"
   }
 }
