@@ -3,7 +3,7 @@
 #   cd packaging/arch && makepkg -si
 pkgname=galaxy-companion
 pkgver=1.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Companion app for Samsung Galaxy devices on mainline Linux (S Pen, keyboard covers, haptics)"
 arch=('any')
 url="https://github.com/agcarbajo/galaxy-companion"
