@@ -86,6 +86,7 @@ class Device:
     bixby_key: dict = field(default_factory=dict)
     device_image: dict = field(default_factory=dict)
     stock_firmware: dict = field(default_factory=dict)
+    fingerprint: dict = field(default_factory=dict)
     port: dict = field(default_factory=dict)
     profile_path: str = ""
 
@@ -235,6 +236,7 @@ def build(data, compatible=(), model="", detected=frozenset()):
         bixby_key=data.get("bixby_key", {}),
         device_image=data.get("device_image", {}),
         stock_firmware=data.get("stock_firmware", {}),
+        fingerprint=data.get("fingerprint", {}),
         port=data.get("port", {}),
         profile_path=data.get("profile_path", ""),
     )

@@ -68,5 +68,14 @@
   },
   "flashlight": {
     "led": "white:flash"
+  },
+  "fingerprint": {
+    "sensor": {
+      "x": 0.9502,
+      "y": 0.5,
+      "diameter": 0.0341
+    },
+    "native": "landscape",
+    "animations": "/var/lib/gts7xl-fp-ui"
   }
 }
