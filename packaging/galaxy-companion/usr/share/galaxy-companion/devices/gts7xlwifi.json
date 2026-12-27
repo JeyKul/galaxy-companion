@@ -81,5 +81,8 @@
   },
   "sleep": {
     "wifi_config": "/etc/gts7xl/sleep.conf"
+  },
+  "usb_gadget": {
+    "bus_name": "org.gts7xl.Gadget"
   }
 }

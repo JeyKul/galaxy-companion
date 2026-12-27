@@ -2,11 +2,13 @@
 """USB Gadgets: what the device is to a computer over USB.
 
 A front end for a port's USB gadget daemon on the system bus (the Tab S7+:
-gts7xl-gadgetd, org.gts7xl.Gadget): serial console, network, a shared disk
-image or ISO, the S Pen and cover keyboard as input devices, a sound card, a
-second display.  The daemon owns the gadget and asks polkit; this module only
-reads its state and calls it.  A device profile opts in with the "usb-gadget"
-feature; the page exists while the daemon is on the bus.
+gts7xl-gadgetd): serial console, network, a shared disk image or ISO, the
+S Pen and cover keyboard as input devices, a sound card, a second display.
+The daemon owns the gadget and asks polkit; this module only reads its state
+and calls it.  A device profile opts in with the "usb-gadget" feature and
+names the daemon in usb_gadget.bus_name / object_path / interface; the page
+exists while the daemon is on the bus.  The D-Bus contract is in
+docs/device-profiles.md, "USB Gadgets".
 """
 import json
 import os
@@ -16,11 +18,14 @@ from gi.repository import Gio, GLib
 from . import device
 from .i18n import _, N_
 
-NAME, PATH, IFACE = "org.gts7xl.Gadget", "/org/gts7xl/Gadget", "org.gts7xl.Gadget"
+def _names(dev=None):
+    cfg = (dev or device.current()).usb_gadget or {}
+    name = cfg.get("bus_name", "")
+    return name, cfg.get("object_path", "/" + name.replace(".", "/")), cfg.get("interface", name)
 
 SUBTITLES = {
     "serial": N_("A console for the computer (ttyACM)"),
-    "network": N_("Network link, tablet at 172.16.42.1"),
+    "network": N_("A network link to the computer"),
     "storage": N_("Share a disk image or ISO; the computer can boot from it"),
     "pen": N_("The S Pen draws on the computer (pressure, tilt). Leave: pen in the top-right corner, or four fingers"),
     "keyboard": N_("The cover keyboard types on the computer"),
@@ -57,14 +62,16 @@ def _bus():
 
 def available(dev=None):
     """The profile has the feature and the daemon is on the bus."""
-    if not (dev or device.current()).has("usb-gadget"):
+    dev = dev or device.current()
+    name = _names(dev)[0]
+    if not dev.has("usb-gadget") or not name:
         return False
     bus = _bus()
     if not bus:
         return False
     try:
         owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-                              "NameHasOwner", GLib.Variant("(s)", (NAME,)), GLib.VariantType("(b)"),
+                              "NameHasOwner", GLib.Variant("(s)", (name,)), GLib.VariantType("(b)"),
                               Gio.DBusCallFlags.NONE, 2000, None)
         return owner.unpack()[0]
     except GLib.Error:
@@ -99,9 +106,10 @@ class Client:
     def __init__(self, changed, error):
         self.changed, self.error = changed, error
         self.state = None
+        self.name, self.path, self.iface = _names()
         self.bus = _bus()
         if self.bus:
-            self.bus.signal_subscribe(NAME, IFACE, "Changed", PATH, None, Gio.DBusSignalFlags.NONE,
+            self.bus.signal_subscribe(self.name, self.iface, "Changed", self.path, None, Gio.DBusSignalFlags.NONE,
                                       self._on_signal)
         self.refresh()
 
@@ -116,7 +124,7 @@ class Client:
         if not self.bus:
             return
         try:
-            r = self.bus.call_sync(NAME, PATH, IFACE, "GetState", None, GLib.VariantType("(s)"),
+            r = self.bus.call_sync(self.name, self.path, self.iface, "GetState", None, GLib.VariantType("(s)"),
                                    Gio.DBusCallFlags.NONE, 5000, None)
             self.state = json.loads(r.unpack()[0])
         except (GLib.Error, ValueError):
@@ -127,8 +135,16 @@ class Client:
         """[(name, label, subtitle, icon, enabled)] without storage (it has its own section)."""
         if not self.state:
             return []
-        return [(n, f["label"], _(SUBTITLES.get(n, "")), ICONS.get(n, "application-x-executable-symbolic"),
-                 bool(f["enabled"])) for n, f in self.state["functions"].items() if n != "storage"]
+        rows = []
+        for n, f in self.state["functions"].items():
+            if n == "storage":
+                continue
+            subtitle = _(SUBTITLES.get(n, "")) or f.get("description", "")
+            if n == "network" and self.state.get("network_address"):
+                subtitle += f" ({self.state['network_address']})"
+            rows.append((n, f["label"], subtitle, ICONS.get(n, "application-x-executable-symbolic"),
+                         bool(f["enabled"])))
+        return rows
 
     def enabled(self):
         return [n for n, f in (self.state or {}).get("functions", {}).items() if f["enabled"]]
@@ -173,6 +189,7 @@ class Client:
             self.refresh()
         flags = Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION
         if fds:
-            self.bus.call_with_unix_fd_list(NAME, PATH, IFACE, method, params, None, flags, 30000, fds, None, done)
+            self.bus.call_with_unix_fd_list(self.name, self.path, self.iface, method, params, None, flags, 30000,
+                                            fds, None, done)
         else:
-            self.bus.call(NAME, PATH, IFACE, method, params, None, flags, 30000, None, done)
+            self.bus.call(self.name, self.path, self.iface, method, params, None, flags, 30000, None, done)
