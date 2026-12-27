@@ -45,6 +45,7 @@ def main():
         "chargeLimit": bridge.ChargeLimit(),
         "stockFirmware": bridge.StockFirmware(),
         "pacmanUpdate": bridge.PacmanUpdate(),
+        "usbGadget": bridge.UsbGadget(),
         "keyboardReport": bridge.KeyboardReport(),
     }
     engine = QQmlApplicationEngine()

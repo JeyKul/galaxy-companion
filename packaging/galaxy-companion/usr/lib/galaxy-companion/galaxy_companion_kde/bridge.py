@@ -15,7 +15,8 @@ from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from galaxy_companion import (VERSION, boot_sets, charge_limit, device, device_image, keyboard_diagnostics,
-                              keys, led_rules, page_models, pacman_update, stock_firmware, system_summary)
+                              keys, led_rules, page_models, pacman_update, stock_firmware, system_summary,
+                              usb_gadget)
 from galaxy_companion.actions import actions_for
 from galaxy_companion.app_update_flow import AppUpdateFlow, schedule_weekly_checks
 from galaxy_companion.fingerprint import FingerprintManager
@@ -35,6 +36,7 @@ PAGE_ICONS = {
     "haptics": "galaxy-companion-vibration-symbolic", "led": "galaxy-companion-led-symbolic",
     "dualboot": "drive-multidisk-symbolic", "fingerprint": "fingerprint-symbolic",
     "stockfirmware": "drive-harddisk-symbolic", "systemupdates": "system-software-update-symbolic",
+    "usbgadget": "drive-removable-media-usb",
     "other": "view-more-symbolic", "updates": "update-none-symbolic",
 }
 
@@ -817,6 +819,52 @@ class PacmanUpdate(QObject):
     @Slot()
     def install(self):
         self._flow.install()
+
+
+class UsbGadget(QObject):
+    """USB Gadgets (usb_gadget.Client)."""
+
+    changed = Signal()
+    message = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self._client = None
+
+    def _ensure(self):
+        # Only on a device with the feature: the page builds it on first use
+        if self._client is None:
+            self._client = usb_gadget.Client(self.changed.emit, self.message.emit)
+        return self._client
+
+    @Property("QVariantMap", notify=changed)
+    def state(self):
+        c = self._ensure()
+        title, subtitle = usb_gadget.storage_text(c.state)
+        return {"link": usb_gadget.link_text(c.state),
+                "functions": [{"name": n, "label": l, "subtitle": s, "icon": i, "enabled": e}
+                              for n, l, s, i, e in c.functions()],
+                "profiles": [_(label) for label, _funcs in usb_gadget.PROFILES],
+                "storageTitle": title, "storageSubtitle": subtitle,
+                "shared": bool((c.state or {}).get("storage"))}
+
+    @Slot(str, bool)
+    def toggle(self, name, on):
+        self._ensure().toggle(name, on)
+
+    @Slot(int)
+    def useProfile(self, index):
+        self._ensure().use_profile(index)
+
+    @Slot(str, bool)
+    def share(self, url, cdrom):
+        path = QUrl(url).toLocalFile() if url.startswith("file:") else url
+        if path:
+            self._ensure().share(path, cdrom)
+
+    @Slot()
+    def eject(self):
+        self._ensure().eject()
 
 
 class KeyboardReport(QObject):

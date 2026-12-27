@@ -20,7 +20,8 @@
     "haptics",
     "flashlight",
     "fingerprint",
-    "stock-firmware"
+    "stock-firmware",
+    "usb-gadget"
   ],
   "stock_firmware": {
     "keep": [

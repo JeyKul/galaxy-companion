@@ -8,7 +8,7 @@ settings.  Each front end draws them its own way.
 
 from gi.repository import Gio, GLib
 
-from . import boot_sets, charge_limit, pacman_update, stock_firmware, update_bundle
+from . import boot_sets, charge_limit, pacman_update, stock_firmware, update_bundle, usb_gadget
 from .actions import action_for, action_label
 from .fingerprint_state import FINGERS
 from .i18n import N_, _
@@ -19,7 +19,7 @@ from .spen_status import remote_status_phase
 
 PAGE_TITLES = {
     "home": N_("Home"), "pen": "S Pen", "keyboard": N_("Cover keyboard"), "haptics": N_("Haptics"),
-    "led": "LED", "dualboot": N_("Dualboot"), "fingerprint": N_("Fingerprint"), "stockfirmware": N_("Stock firmware"),
+    "led": "LED", "dualboot": N_("Dualboot"), "fingerprint": N_("Fingerprint"), "usbgadget": N_("USB Gadgets"), "stockfirmware": N_("Stock firmware"),
     "systemupdates": N_("System updates"), "other": N_("Other"),
     "updates": N_("Updates"),
 }
@@ -47,6 +47,8 @@ def pages(device):
         found.append("dualboot")
     if has("fingerprint"):
         found.append("fingerprint")
+    if usb_gadget.available(device):
+        found.append("usbgadget")
     if stock_firmware.available(device):
         found.append("stockfirmware")
     if pacman_update.available(device):
