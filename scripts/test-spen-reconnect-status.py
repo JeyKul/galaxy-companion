@@ -93,7 +93,7 @@ def expired_window(attempts):
         docked=lambda: True, remote_enabled=True, pairing=True,
         pairing_deadline=clock.now - 1, pairing_attempts=attempts,
         repairing_bond=True, reset_for_dock=True, repair_on_next_dock=False,
-        paired_spen=lambda: (None, None), begin_pairing=Mock(),
+        paired_spen=lambda: (None, None), begin_pairing=Mock(), sleeping=False,
     )
     state.finish_pairing = Mock(side_effect=lambda: setattr(state, "pairing", False))
     tick_scope["tick"](state)
@@ -108,12 +108,29 @@ last_timeout.begin_pairing.assert_not_called()
 assert last_timeout.reset_for_dock is True
 
 deferred = SimpleNamespace(
-    docked=lambda: True, remote_enabled=True, repair_on_next_dock=True,
+    docked=lambda: True, remote_enabled=True, repair_on_next_dock=True, sleeping=False,
     paired_spen=lambda: ("/pen", {"Connected": False}),
     recover_stale_bond=Mock(return_value=True),
 )
 tick_scope["tick"](deferred)
 deferred.recover_stale_bond.assert_called_once_with("/pen", "after next dock")
 assert deferred.repair_on_next_dock is False
+
+# Asleep: tick does nothing, so no pairing window can make the pen wake the device
+asleep = SimpleNamespace(sleeping=True, docked=Mock(), begin_pairing=Mock())
+assert tick_scope["tick"](asleep) is True
+asleep.docked.assert_not_called()
+asleep.begin_pairing.assert_not_called()
+
+# Just resumed: failed connects are the controller coming back, not a lost bond
+recover_method = next(node for node in ast.walk(tree)
+                      if isinstance(node, ast.FunctionDef) and node.name == "recover_stale_bond")
+recover_scope = {"time": SimpleNamespace(monotonic=lambda: clock.now), "GLib": glib}
+exec(compile(ast.Module(body=[recover_method], type_ignores=[]), str(source), "exec"),
+     recover_scope)
+resumed = SimpleNamespace(remote_enabled=True, sleeping=False, resume_grace_until=clock.now + 10,
+                          repairing_bond=False, docked=lambda: True)
+assert not recover_scope["recover_stale_bond"](resumed, "/pen", "connection after repeated failures")
+assert resumed.repairing_bond is False
 
 print("PASS: docked stale-bond recovery and connection/readiness status")

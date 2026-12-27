@@ -35,6 +35,9 @@ SPEN_SERVICES = {
 }
 CONNECT_TIMEOUT_SECONDS = 12
 CONNECT_FAILURES_BEFORE_REPAIR = 2
+# After a resume the Bluetooth controller comes back first, so the first
+# Connect calls fail; they do not mean the pen forgot its bond.
+RESUME_GRACE_SECONDS = 30
 
 
 def is_spen(properties):
@@ -133,6 +136,15 @@ class PairingService(dbus.service.Object):
         self.repairing_bond = False
         self.next_connect = 0.0
         self.started_discovery = False
+        # A pairing window opened right before a suspend makes the pen connect
+        # while the device sleeps, and that connection wakes it
+        self.sleeping = False
+        self.resume_grace_until = 0.0
+        self.bus.add_signal_receiver(
+            self.prepare_for_sleep,
+            dbus_interface="org.freedesktop.login1.Manager",
+            signal_name="PrepareForSleep",
+        )
         self.bus.add_signal_receiver(
             self.interfaces_added,
             dbus_interface="org.freedesktop.DBus.ObjectManager",
@@ -194,6 +206,19 @@ class PairingService(dbus.service.Object):
             GLib.idle_add(self.tick_once)
         return True
 
+    def prepare_for_sleep(self, going):
+        if going:
+            self.sleeping = True
+            self.finish_pairing()
+            self.connecting.clear()
+            self.connect_failures.clear()
+            print("Suspending: no S Pen pairing until resume", flush=True)
+        else:
+            self.sleeping = False
+            self.resume_grace_until = time.monotonic() + RESUME_GRACE_SECONDS
+            self.connect_failures.clear()
+            self.next_connect = 0.0
+
     def tick_once(self):
         self.tick()
         return GLib.SOURCE_REMOVE
@@ -213,6 +238,8 @@ class PairingService(dbus.service.Object):
         if (
             path is None
             or not self.remote_enabled
+            or self.sleeping
+            or time.monotonic() < self.resume_grace_until
             or self.repairing_bond
             or not self.docked()
         ):
@@ -339,7 +366,9 @@ class PairingService(dbus.service.Object):
                 "org.bluez.Error.InProgress",
             }:
                 print(f"S Pen connect failed: {name}", flush=True)
-                if self.docked() and not self.pairing and not self.repairing_bond:
+                settling = self.sleeping or time.monotonic() < self.resume_grace_until
+                if (self.docked() and not self.pairing and not self.repairing_bond
+                        and not settling):
                     failures = self.connect_failures.get(path, 0) + 1
                     self.connect_failures[path] = failures
                     if failures >= CONNECT_FAILURES_BEFORE_REPAIR:
@@ -392,7 +421,7 @@ class PairingService(dbus.service.Object):
         self.agent_registered = True
 
     def begin_pairing(self):
-        if not self.remote_enabled:
+        if not self.remote_enabled or self.sleeping:
             return
         if self.reset_path is None:
             self.reset_path = self._find_reset_path()
@@ -498,6 +527,8 @@ class PairingService(dbus.service.Object):
             self.consider(path, properties)
 
     def tick(self):
+        if self.sleeping:
+            return GLib.SOURCE_CONTINUE
         docked = self.docked()
         if not self.remote_enabled:
             self.finish_pairing()
